@@ -95,42 +95,7 @@ struct HistoryEntry {
     int    score = 0;
     string category;
 };
-// ------------------ LEVENSHTEIN (EDIT DISTANCE) ---------------
 
-int smallestOfThree(int a, int b, int c) {
-    int smallest = a;
-    if (b < smallest) smallest = b;
-    if (c < smallest) smallest = c;
-    return smallest;
-}
-
-// Minimum number of single-letter edits (add, remove, change)
-// needed to turn one string into the other.
-// "goggle.com" -> "google.com" is 1 edit.
-int levenshteinDistance(const string& first, const string& second) {
-    int rows = static_cast<int>(first.size()) + 1;
-    int cols = static_cast<int>(second.size()) + 1;
-
-    if (rows > MAX_LEN || cols > MAX_LEN)
-        return 999;                          // too long to compare
-
-    int table[MAX_LEN][MAX_LEN];             // 2D ARRAY
-
-    for (int i = 0; i < rows; i++)
-        table[i][0] = i;
-    for (int j = 0; j < cols; j++)
-        table[0][j] = j;
-
-    for (int i = 1; i < rows; i++) {
-        for (int j = 1; j < cols; j++) {
-            int cost = (first[i - 1] == second[j - 1]) ? 0 : 1;
-            table[i][j] = smallestOfThree(table[i - 1][j] + 1,        // remove
-                                          table[i][j - 1] + 1,        // add
-                                          table[i - 1][j - 1] + cost); // change
-        }
-    }
-    return table[rows - 1][cols - 1];
-}
 int main() {
     return 0;
 }
@@ -273,6 +238,7 @@ UrlInfo parseUrl(const string& input) {
     info.valid = true;
     return info;
 }
+
 // ----------------------- DOMAIN HELPERS -----------------------
 
 bool looksLikeIPv4(const string& host) {
@@ -305,8 +271,8 @@ string getMainDomain(const string& host) {
     string middle = host.substr(second + 1, last - second - 1);
     bool twoLetterEnding = (host.size() - last - 1 == 2);
     bool genericMiddle = (middle == "com" || middle == "edu" || middle == "org" ||
-                          middle == "net" || middle == "gov" || middle == "co" ||
-                          middle == "ac");
+        middle == "net" || middle == "gov" || middle == "co" ||
+        middle == "ac");
 
     // Endings like .edu.pk or .co.uk need one more label.
     if (twoLetterEnding && genericMiddle) {
@@ -344,4 +310,184 @@ string undoLookalikes(const string& text) {
 // "paypal.com" -> "paypal"
 string brandOf(const string& trustedDomain) {
     return trustedDomain.substr(0, trustedDomain.find('.'));
+}
+
+
+
+// ------------------ LEVENSHTEIN (EDIT DISTANCE) ---------------
+
+int smallestOfThree(int a, int b, int c) {
+    int smallest = a;
+    if (b < smallest) smallest = b;
+    if (c < smallest) smallest = c;
+    return smallest;
+}
+
+// Minimum number of single-letter edits (add, remove, change)
+// needed to turn one string into the other.
+// "goggle.com" -> "google.com" is 1 edit.
+int levenshteinDistance(const string& first, const string& second) {
+    int rows = static_cast<int>(first.size()) + 1;
+    int cols = static_cast<int>(second.size()) + 1;
+
+    if (rows > MAX_LEN || cols > MAX_LEN)
+        return 999;                          // too long to compare
+
+    int table[MAX_LEN][MAX_LEN];             // 2D ARRAY
+
+    for (int i = 0; i < rows; i++)
+        table[i][0] = i;
+    for (int j = 0; j < cols; j++)
+        table[0][j] = j;
+
+    for (int i = 1; i < rows; i++) {
+        for (int j = 1; j < cols; j++) {
+            int cost = (first[i - 1] == second[j - 1]) ? 0 : 1;
+            table[i][j] = smallestOfThree(table[i - 1][j] + 1,        // remove
+                table[i][j - 1] + 1,        // add
+                table[i - 1][j - 1] + cost); // change
+        }
+    }
+    return table[rows - 1][cols - 1];
+}
+
+
+
+// ------------------------ RISK ENGINE -------------------------
+
+// POINTER PARAMETER: result points at the caller's AnalysisResult,
+// so this function changes the real one (no copy is made).
+void addWarning(AnalysisResult* result, const string& message, int points) {
+    if (result->warningCount < MAX_WARNINGS) {
+        result->warnings[result->warningCount].message = message;
+        result->warnings[result->warningCount].points = points;
+        result->warningCount++;
+    }
+    result->riskScore += points;
+}
+
+string categoryForScore(int score) {
+    if (score < 25)
+        return "LOW";
+    else if (score < 50)
+        return "MEDIUM";
+    else if (score < 75)
+        return "HIGH";
+    else
+        return "CRITICAL";
+}
+
+AnalysisResult analyzeUrl(const string& input) {
+    AnalysisResult result;
+    result.submittedUrl = trimCopy(input);
+
+    UrlInfo info = parseUrl(input);
+    result.validUrl = info.valid;
+    result.host = info.host;
+
+    // Step 1: if the URL cannot be understood, stop here.
+    if (!info.valid) {
+        result.riskCategory = "INVALID";
+        addWarning(&result, "URL parsing failed: " + info.error, 0);
+        return result;
+    }
+
+    result.mainDomain = getMainDomain(info.host);
+    string fullUrl = toLowerCopy(info.normalizedUrl);
+    bool isIp = looksLikeIPv4(info.host) || info.host[0] == '[';
+
+    // Step 2: is the main domain on the trusted list?
+    // POINTER: p moves through the TRUSTED_DOMAINS array.
+    for (const string* p = TRUSTED_DOMAINS; p < TRUSTED_DOMAINS + TRUSTED_COUNT; p++) {
+        if (result.mainDomain == *p) {
+            result.trustedDomain = true;
+            break;
+        }
+    }
+
+    // Step 3: structure rules (each one adds points).
+    if (info.hasAtSign)
+        addWarning(&result, "The URL contains '@', which can hide the real host.", 20);
+
+    if (isIp)
+        addWarning(&result, "The URL uses an IP address instead of a domain name.", 20);
+
+    if (info.scheme != "https")
+        addWarning(&result, "The URL does not use HTTPS.", 10);
+
+    if (info.normalizedUrl.size() > 100)
+        addWarning(&result, "The URL is unusually long (over 100 characters).", 10);
+
+    if (countChar(info.host, '.') >= 4)
+        addWarning(&result, "The hostname has many dot-separated levels.", 15);
+
+    if (containsAny(fullUrl, SUSPICIOUS_WORDS, WORD_COUNT))
+        addWarning(&result, "The URL contains a word often used in account scams.", 10);
+
+    if (info.host.find("xn--") != string::npos)
+        addWarning(&result, "The hostname contains a punycode (xn--) label.", 15);
+
+    if (countChar(info.host, '-') >= 2)
+        addWarning(&result, "The hostname contains several hyphens.", 10);
+    else if (countChar(info.host, '-') == 1)
+        addWarning(&result, "The hostname contains a hyphen; inspect it carefully.", 5);
+
+    for (int i = 0; i < ENDING_COUNT; i++) {
+        if (endsWith(info.host, RISKY_ENDINGS[i])) {
+            addWarning(&result, "The domain ends with " + RISKY_ENDINGS[i] +
+                ", often used for throw-away sites.", 10);
+            break;
+        }
+    }
+
+    // Step 4: imitation rules.
+    if (result.trustedDomain) {
+        // A real trusted domain lowers the risk a little.
+        addWarning(&result, "The main domain (" + result.mainDomain +
+            ") is on the trusted list.", -15);
+    }
+    else if (!isIp) {
+        string fixedDomain = undoLookalikes(result.mainDomain);
+        bool found = false;
+
+        // 4a. Look-alike letters or small typos.
+        for (int i = 0; i < TRUSTED_COUNT && !found; i++) {
+            int fixedDistance = levenshteinDistance(fixedDomain, TRUSTED_DOMAINS[i]);
+            int rawDistance = levenshteinDistance(result.mainDomain, TRUSTED_DOMAINS[i]);
+
+            if (fixedDistance == 0) {
+                addWarning(&result, "Look-alike characters imitate " +
+                    TRUSTED_DOMAINS[i] + " (0 for o, 1 for l, rn for m).", 45);
+                result.imitatedDomain = TRUSTED_DOMAINS[i];
+                found = true;
+            }
+            else if (rawDistance <= 2 && result.mainDomain.size() >= 8) {
+                addWarning(&result, "The domain is almost identical to " +
+                    TRUSTED_DOMAINS[i] + " (typo-squatting).", 35);
+                result.imitatedDomain = TRUSTED_DOMAINS[i];
+                found = true;
+            }
+        }
+
+        // 4b. A brand name hidden in the host: paypal.com.evil-site.top
+        string fixedHost = undoLookalikes(info.host);
+        for (int i = 0; i < TRUSTED_COUNT && !found; i++) {
+            string brand = brandOf(TRUSTED_DOMAINS[i]);
+            if (brand.size() >= 5 && fixedHost.find(brand) != string::npos) {
+                addWarning(&result, "The brand name '" + brand +
+                    "' appears in a domain that does not belong to it.", 30);
+                result.imitatedDomain = TRUSTED_DOMAINS[i];
+                found = true;
+            }
+        }
+    }
+
+    // Step 5: keep the score between 0 and 100, then pick a category.
+    if (result.riskScore > 100)
+        result.riskScore = 100;
+    if (result.riskScore < 0)
+        result.riskScore = 0;
+
+    result.riskCategory = categoryForScore(result.riskScore);
+    return result;
 }
