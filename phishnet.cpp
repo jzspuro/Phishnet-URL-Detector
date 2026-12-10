@@ -27,11 +27,11 @@ using namespace std;
 // ------------------------- CONSTANTS --------------------------
 
 const int MAX_WARNINGS = 15;    // most warnings one URL can trigger
-const int MAX_HISTORY = 200;   // most saved scans we load at once
-const int MAX_LEN = 100;   // longest string Levenshtein accepts
+const int MAX_HISTORY  = 200;   // most saved scans we load at once
+const int MAX_LEN      = 100;   // longest string Levenshtein accepts
 
 const string HISTORY_FILE = "phishnet_history.txt";
-const string REPORT_FILE = "phishnet_latest_report.txt";
+const string REPORT_FILE  = "phishnet_latest_report.txt";
 
 // ARRAY: well-known sites that attackers like to imitate.
 const string TRUSTED_DOMAINS[] = {
@@ -95,182 +95,6 @@ struct HistoryEntry {
     int    score = 0;
     string category;
 };
-// ----------------------- MENU FUNCTIONS ------------------------
-
-// Reads one menu choice. Anything that is not a single digit gives -1.
-int readMenuChoice() {
-    string line;
-    cout << "Enter your choice: ";
-    if (!getline(cin, line))
-        return 5;                         // input closed: exit the program
-
-    line = trimCopy(line);
-    if (line.size() == 1 && isdigit(static_cast<unsigned char>(line[0])))
-        return line[0] - '0';             // '3' - '0' = 3
-    return -1;
-}
-
-void analyzeMenu(AnalysisResult& latest, bool& hasLatest) {
-    string url;
-    cout << "\nPaste a URL to analyze (it will NOT be opened): ";
-    getline(cin, url);
-
-    latest = analyzeUrl(url);
-    hasLatest = true;
-    displayResult(latest);
-
-    if (saveAnalysis(latest))
-        cout << "\nScan saved to " << HISTORY_FILE << '\n';
-    else
-        cout << "\nWarning: could not save the scan history.\n";
-}
-
-void historyMenu() {
-    HistoryEntry history[MAX_HISTORY];
-    int count = loadHistory(history, MAX_HISTORY);
-
-    cout << "\n========== SCAN HISTORY ==========\n";
-    if (count == 0) {
-        cout << "No saved scans found.\n";
-        return;
-    }
-
-    for (int i = 0; i < count; i++) {
-        cout << i + 1 << ". " << history[i].url
-             << " | Score: " << history[i].score
-             << " | " << history[i].category << '\n';
-    }
-    cout << "Total saved scans: " << count << '\n';
-}
-
-void statisticsMenu() {
-    HistoryEntry history[MAX_HISTORY];
-    int count = loadHistory(history, MAX_HISTORY);
-
-    int low = 0, medium = 0, high = 0, critical = 0, invalid = 0;
-    int highest = 0;
-
-    for (int i = 0; i < count; i++) {
-        if (history[i].category == "LOW")
-            low++;
-        else if (history[i].category == "MEDIUM")
-            medium++;
-        else if (history[i].category == "HIGH")
-            high++;
-        else if (history[i].category == "CRITICAL")
-            critical++;
-        else
-            invalid++;
-
-        if (history[i].score > highest)
-            highest = history[i].score;
-    }
-
-    cout << "\n========== SCAN STATISTICS ==========\n";
-    cout << "Total scans       : " << count << '\n';
-    cout << "Low risk          : " << low << '\n';
-    cout << "Medium risk       : " << medium << '\n';
-    cout << "High risk         : " << high << '\n';
-    cout << "Critical risk     : " << critical << '\n';
-    cout << "Invalid URLs      : " << invalid << '\n';
-    cout << "Highest risk score: " << highest << " / 100\n";
-}
-// ----------------------- MENU FUNCTIONS ------------------------
-
-// Reads one menu choice. Anything that is not a single digit gives -1.
-int readMenuChoice() {
-    string line;
-    cout << "Enter your choice: ";
-    if (!getline(cin, line))
-        return 5;                         // input closed: exit the program
-
-    line = trimCopy(line);
-    if (line.size() == 1 && isdigit(static_cast<unsigned char>(line[0])))
-        return line[0] - '0';             // '3' - '0' = 3
-    return -1;
-}
-
-void analyzeMenu(AnalysisResult& latest, bool& hasLatest) {
-    string url;
-    cout << "\nPaste a URL to analyze (it will NOT be opened): ";
-    getline(cin, url);
-
-    latest = analyzeUrl(url);
-    hasLatest = true;
-    displayResult(latest);
-
-    if (saveAnalysis(latest))
-        cout << "\nScan saved to " << HISTORY_FILE << '\n';
-    else
-        cout << "\nWarning: could not save the scan history.\n";
-}
-
-void historyMenu() {
-    HistoryEntry history[MAX_HISTORY];
-    int count = loadHistory(history, MAX_HISTORY);
-
-    cout << "\n========== SCAN HISTORY ==========\n";
-    if (count == 0) {
-        cout << "No saved scans found.\n";
-        return;
-    }
-
-    for (int i = 0; i < count; i++) {
-        cout << i + 1 << ". " << history[i].url
-             << " | Score: " << history[i].score
-             << " | " << history[i].category << '\n';
-    }
-    cout << "Total saved scans: " << count << '\n';
-}
-
-void statisticsMenu() {
-    HistoryEntry history[MAX_HISTORY];
-    int count = loadHistory(history, MAX_HISTORY);
-
-    int low = 0, medium = 0, high = 0, critical = 0, invalid = 0;
-    int highest = 0;
-
-    for (int i = 0; i < count; i++) {
-        if (history[i].category == "LOW")
-            low++;
-        else if (history[i].category == "MEDIUM")
-            medium++;
-        else if (history[i].category == "HIGH")
-            high++;
-        else if (history[i].category == "CRITICAL")
-            critical++;
-        else
-            invalid++;
-
-        if (history[i].score > highest)
-            highest = history[i].score;
-    }
-
-    cout << "\n========== SCAN STATISTICS ==========\n";
-    cout << "Total scans       : " << count << '\n';
-    cout << "Low risk          : " << low << '\n';
-    cout << "Medium risk       : " << medium << '\n';
-    cout << "High risk         : " << high << '\n';
-    cout << "Critical risk     : " << critical << '\n';
-    cout << "Invalid URLs      : " << invalid << '\n';
-    cout << "Highest risk score: " << highest << " / 100\n";
-}
-
-void exportMenu(const AnalysisResult& latest, bool hasLatest) {
-    if (!hasLatest) {
-        cout << "\nAnalyze a URL first; there is no report to export.\n";
-        return;
-    }
-
-    if (exportReport(latest))
-        cout << "\nReport exported successfully: " << REPORT_FILE << '\n';
-    else
-        cout << "\nCould not export the report.\n";
-}
-int main() {
-    return 0;
-}
-
 
 // ----------------------- UTILITY FUNCTIONS ---------------------
 
@@ -380,8 +204,7 @@ UrlInfo parseUrl(const string& input) {
             return info;
         }
         info.host = authority.substr(0, closing + 1);
-    }
-    else {
+    } else {
         size_t colon = authority.rfind(':');
         if (colon != string::npos)
             authority = authority.substr(0, colon);
@@ -442,8 +265,8 @@ string getMainDomain(const string& host) {
     string middle = host.substr(second + 1, last - second - 1);
     bool twoLetterEnding = (host.size() - last - 1 == 2);
     bool genericMiddle = (middle == "com" || middle == "edu" || middle == "org" ||
-        middle == "net" || middle == "gov" || middle == "co" ||
-        middle == "ac");
+                          middle == "net" || middle == "gov" || middle == "co" ||
+                          middle == "ac");
 
     // Endings like .edu.pk or .co.uk need one more label.
     if (twoLetterEnding && genericMiddle) {
@@ -483,8 +306,6 @@ string brandOf(const string& trustedDomain) {
     return trustedDomain.substr(0, trustedDomain.find('.'));
 }
 
-
-
 // ------------------ LEVENSHTEIN (EDIT DISTANCE) ---------------
 
 int smallestOfThree(int a, int b, int c) {
@@ -515,14 +336,12 @@ int levenshteinDistance(const string& first, const string& second) {
         for (int j = 1; j < cols; j++) {
             int cost = (first[i - 1] == second[j - 1]) ? 0 : 1;
             table[i][j] = smallestOfThree(table[i - 1][j] + 1,        // remove
-                table[i][j - 1] + 1,        // add
-                table[i - 1][j - 1] + cost); // change
+                                          table[i][j - 1] + 1,        // add
+                                          table[i - 1][j - 1] + cost); // change
         }
     }
     return table[rows - 1][cols - 1];
 }
-
-
 
 // ------------------------ RISK ENGINE -------------------------
 
@@ -606,7 +425,7 @@ AnalysisResult analyzeUrl(const string& input) {
     for (int i = 0; i < ENDING_COUNT; i++) {
         if (endsWith(info.host, RISKY_ENDINGS[i])) {
             addWarning(&result, "The domain ends with " + RISKY_ENDINGS[i] +
-                ", often used for throw-away sites.", 10);
+                       ", often used for throw-away sites.", 10);
             break;
         }
     }
@@ -615,7 +434,7 @@ AnalysisResult analyzeUrl(const string& input) {
     if (result.trustedDomain) {
         // A real trusted domain lowers the risk a little.
         addWarning(&result, "The main domain (" + result.mainDomain +
-            ") is on the trusted list.", -15);
+                   ") is on the trusted list.", -15);
     }
     else if (!isIp) {
         string fixedDomain = undoLookalikes(result.mainDomain);
@@ -628,13 +447,13 @@ AnalysisResult analyzeUrl(const string& input) {
 
             if (fixedDistance == 0) {
                 addWarning(&result, "Look-alike characters imitate " +
-                    TRUSTED_DOMAINS[i] + " (0 for o, 1 for l, rn for m).", 45);
+                           TRUSTED_DOMAINS[i] + " (0 for o, 1 for l, rn for m).", 45);
                 result.imitatedDomain = TRUSTED_DOMAINS[i];
                 found = true;
             }
             else if (rawDistance <= 2 && result.mainDomain.size() >= 8) {
                 addWarning(&result, "The domain is almost identical to " +
-                    TRUSTED_DOMAINS[i] + " (typo-squatting).", 35);
+                           TRUSTED_DOMAINS[i] + " (typo-squatting).", 35);
                 result.imitatedDomain = TRUSTED_DOMAINS[i];
                 found = true;
             }
@@ -646,7 +465,7 @@ AnalysisResult analyzeUrl(const string& input) {
             string brand = brandOf(TRUSTED_DOMAINS[i]);
             if (brand.size() >= 5 && fixedHost.find(brand) != string::npos) {
                 addWarning(&result, "The brand name '" + brand +
-                    "' appears in a domain that does not belong to it.", 30);
+                           "' appears in a domain that does not belong to it.", 30);
                 result.imitatedDomain = TRUSTED_DOMAINS[i];
                 found = true;
             }
@@ -662,7 +481,6 @@ AnalysisResult analyzeUrl(const string& input) {
     result.riskCategory = categoryForScore(result.riskScore);
     return result;
 }
-
 
 // ---------------------- DISPLAY FUNCTIONS ----------------------
 
@@ -778,4 +596,129 @@ bool exportReport(const AnalysisResult& result) {
     return true;
 }
 
+// ----------------------- MENU FUNCTIONS ------------------------
 
+// Reads one menu choice. Anything that is not a single digit gives -1.
+int readMenuChoice() {
+    string line;
+    cout << "Enter your choice: ";
+    if (!getline(cin, line))
+        return 5;                         // input closed: exit the program
+
+    line = trimCopy(line);
+    if (line.size() == 1 && isdigit(static_cast<unsigned char>(line[0])))
+        return line[0] - '0';             // '3' - '0' = 3
+    return -1;
+}
+
+void analyzeMenu(AnalysisResult& latest, bool& hasLatest) {
+    string url;
+    cout << "\nPaste a URL to analyze (it will NOT be opened): ";
+    getline(cin, url);
+
+    latest = analyzeUrl(url);
+    hasLatest = true;
+    displayResult(latest);
+
+    if (saveAnalysis(latest))
+        cout << "\nScan saved to " << HISTORY_FILE << '\n';
+    else
+        cout << "\nWarning: could not save the scan history.\n";
+}
+
+void historyMenu() {
+    HistoryEntry history[MAX_HISTORY];
+    int count = loadHistory(history, MAX_HISTORY);
+
+    cout << "\n========== SCAN HISTORY ==========\n";
+    if (count == 0) {
+        cout << "No saved scans found.\n";
+        return;
+    }
+
+    for (int i = 0; i < count; i++) {
+        cout << i + 1 << ". " << history[i].url
+             << " | Score: " << history[i].score
+             << " | " << history[i].category << '\n';
+    }
+    cout << "Total saved scans: " << count << '\n';
+}
+
+void statisticsMenu() {
+    HistoryEntry history[MAX_HISTORY];
+    int count = loadHistory(history, MAX_HISTORY);
+
+    int low = 0, medium = 0, high = 0, critical = 0, invalid = 0;
+    int highest = 0;
+
+    for (int i = 0; i < count; i++) {
+        if (history[i].category == "LOW")
+            low++;
+        else if (history[i].category == "MEDIUM")
+            medium++;
+        else if (history[i].category == "HIGH")
+            high++;
+        else if (history[i].category == "CRITICAL")
+            critical++;
+        else
+            invalid++;
+
+        if (history[i].score > highest)
+            highest = history[i].score;
+    }
+
+    cout << "\n========== SCAN STATISTICS ==========\n";
+    cout << "Total scans       : " << count << '\n';
+    cout << "Low risk          : " << low << '\n';
+    cout << "Medium risk       : " << medium << '\n';
+    cout << "High risk         : " << high << '\n';
+    cout << "Critical risk     : " << critical << '\n';
+    cout << "Invalid URLs      : " << invalid << '\n';
+    cout << "Highest risk score: " << highest << " / 100\n";
+}
+
+void exportMenu(const AnalysisResult& latest, bool hasLatest) {
+    if (!hasLatest) {
+        cout << "\nAnalyze a URL first; there is no report to export.\n";
+        return;
+    }
+
+    if (exportReport(latest))
+        cout << "\nReport exported successfully: " << REPORT_FILE << '\n';
+    else
+        cout << "\nCould not export the report.\n";
+}
+
+// ----------------------------- MAIN ----------------------------
+
+int main() {
+    AnalysisResult latest;
+    bool hasLatest = false;
+    int choice = 0;
+
+    do {
+        cout << "\n====================================================\n";
+        cout << "                      PHISHNET                      \n";
+        cout << "        Intelligent Phishing URL Detection          \n";
+        cout << "====================================================\n";
+        cout << "1. Analyze a URL\n";
+        cout << "2. View Investigation History\n";
+        cout << "3. View Scan Statistics\n";
+        cout << "4. Export Latest Report\n";
+        cout << "5. Exit\n";
+        cout << "====================================================\n";
+
+        choice = readMenuChoice();
+
+        switch (choice) {
+        case 1: analyzeMenu(latest, hasLatest); break;
+        case 2: historyMenu(); break;
+        case 3: statisticsMenu(); break;
+        case 4: exportMenu(latest, hasLatest); break;
+        case 5: cout << "\nThank you for using PhishNet!\n"; break;
+        default: cout << "\nInvalid choice. Enter a number from 1 to 5.\n";
+        }
+    } while (choice != 5);
+
+    return 0;
+}
