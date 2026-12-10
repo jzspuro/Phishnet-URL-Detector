@@ -238,3 +238,75 @@ UrlInfo parseUrl(const string& input) {
     info.valid = true;
     return info;
 }
+// ----------------------- DOMAIN HELPERS -----------------------
+
+bool looksLikeIPv4(const string& host) {
+    int dots = 0;
+    bool hasDigit = false;
+    for (size_t i = 0; i < host.size(); i++) {
+        if (host[i] == '.')
+            dots++;
+        else if (isdigit(static_cast<unsigned char>(host[i])))
+            hasDigit = true;
+        else
+            return false;        // a letter means it is not an IP address
+    }
+    return dots == 3 && hasDigit;
+}
+
+// Gets the "main" part of a host:
+//   login.paypal.com    -> paypal.com
+//   mail.comsats.edu.pk -> comsats.edu.pk
+string getMainDomain(const string& host) {
+    int dots = countChar(host, '.');
+    if (dots <= 1)
+        return host;
+
+    size_t last = host.rfind('.');                 // dot before the ending
+    size_t second = host.rfind('.', last - 1);     // dot before the label
+    if (second == string::npos || second == 0)
+        return host;
+
+    string middle = host.substr(second + 1, last - second - 1);
+    bool twoLetterEnding = (host.size() - last - 1 == 2);
+    bool genericMiddle = (middle == "com" || middle == "edu" || middle == "org" ||
+                          middle == "net" || middle == "gov" || middle == "co" ||
+                          middle == "ac");
+
+    // Endings like .edu.pk or .co.uk need one more label.
+    if (twoLetterEnding && genericMiddle) {
+        size_t third = host.rfind('.', second - 1);
+        if (third == string::npos)
+            return host;
+        return host.substr(third + 1);
+    }
+    return host.substr(second + 1);
+}
+
+// Attackers swap letters for look-alikes: paypa1.com, rnicrosoft.com.
+// This undoes the tricks so we can compare with the real name.
+string undoLookalikes(const string& text) {
+    string result;
+    for (size_t i = 0; i < text.size(); i++) {
+        if (text[i] == '0')
+            result += 'o';
+        else if (text[i] == '1')
+            result += 'l';
+        else if (text[i] == '3')
+            result += 'e';
+        else if (text[i] == '5')
+            result += 's';
+        else if (text[i] == 'r' && i + 1 < text.size() && text[i + 1] == 'n') {
+            result += 'm';        // "rn" looks like "m"
+            i++;                  // skip the 'n' as well
+        }
+        else
+            result += text[i];
+    }
+    return result;
+}
+
+// "paypal.com" -> "paypal"
+string brandOf(const string& trustedDomain) {
+    return trustedDomain.substr(0, trustedDomain.find('.'));
+}
