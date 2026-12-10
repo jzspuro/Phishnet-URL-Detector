@@ -95,7 +95,42 @@ struct HistoryEntry {
     int    score = 0;
     string category;
 };
+// ------------------ LEVENSHTEIN (EDIT DISTANCE) ---------------
 
+int smallestOfThree(int a, int b, int c) {
+    int smallest = a;
+    if (b < smallest) smallest = b;
+    if (c < smallest) smallest = c;
+    return smallest;
+}
+
+// Minimum number of single-letter edits (add, remove, change)
+// needed to turn one string into the other.
+// "goggle.com" -> "google.com" is 1 edit.
+int levenshteinDistance(const string& first, const string& second) {
+    int rows = static_cast<int>(first.size()) + 1;
+    int cols = static_cast<int>(second.size()) + 1;
+
+    if (rows > MAX_LEN || cols > MAX_LEN)
+        return 999;                          // too long to compare
+
+    int table[MAX_LEN][MAX_LEN];             // 2D ARRAY
+
+    for (int i = 0; i < rows; i++)
+        table[i][0] = i;
+    for (int j = 0; j < cols; j++)
+        table[0][j] = j;
+
+    for (int i = 1; i < rows; i++) {
+        for (int j = 1; j < cols; j++) {
+            int cost = (first[i - 1] == second[j - 1]) ? 0 : 1;
+            table[i][j] = smallestOfThree(table[i - 1][j] + 1,        // remove
+                                          table[i][j - 1] + 1,        // add
+                                          table[i - 1][j - 1] + cost); // change
+        }
+    }
+    return table[rows - 1][cols - 1];
+}
 int main() {
     return 0;
 }
