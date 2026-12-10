@@ -95,7 +95,43 @@ struct HistoryEntry {
     int    score = 0;
     string category;
 };
+// ---------------------- DISPLAY FUNCTIONS ----------------------
 
+// Prints the warnings. POINTER: w starts at the first warning
+// and moves forward with w++.
+void printWarnings(ostream& out, const AnalysisResult& result) {
+    if (result.warningCount == 0) {
+        out << "- No warning rules were triggered.\n";
+        return;
+    }
+
+    const WarningItem* w = result.warnings;
+    for (int i = 0; i < result.warningCount; i++, w++) {
+        out << "- " << w->message << " (";
+        if (w->points >= 0)
+            out << "+";
+        out << w->points << " points)\n";
+    }
+}
+
+void displayResult(const AnalysisResult& result) {
+    cout << "\n========== PHISHNET / URL ANALYSIS ==========\n";
+    cout << "Submitted URL : " << result.submittedUrl << '\n';
+    cout << "Extracted host: " << (result.host.empty() ? "N/A" : result.host) << '\n';
+    if (!result.mainDomain.empty())
+        cout << "Main domain   : " << result.mainDomain << '\n';
+    cout << "URL parsed    : " << (result.validUrl ? "Yes" : "No") << '\n';
+    cout << "Trusted domain: " << (result.trustedDomain ? "Yes" : "No") << '\n';
+    if (!result.imitatedDomain.empty())
+        cout << "Imitates      : " << result.imitatedDomain << '\n';
+    cout << "Risk score    : " << result.riskScore << " / 100\n";
+    cout << "Risk category : " << result.riskCategory << '\n';
+
+    cout << "\nDetected indicators:\n";
+    printWarnings(cout, result);
+
+    cout << "\nReminder: a low score is not proof that a website is safe.\n";
+}
 int main() {
     return 0;
 }
