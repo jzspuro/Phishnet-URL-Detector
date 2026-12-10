@@ -95,7 +95,178 @@ struct HistoryEntry {
     int    score = 0;
     string category;
 };
+// ----------------------- MENU FUNCTIONS ------------------------
 
+// Reads one menu choice. Anything that is not a single digit gives -1.
+int readMenuChoice() {
+    string line;
+    cout << "Enter your choice: ";
+    if (!getline(cin, line))
+        return 5;                         // input closed: exit the program
+
+    line = trimCopy(line);
+    if (line.size() == 1 && isdigit(static_cast<unsigned char>(line[0])))
+        return line[0] - '0';             // '3' - '0' = 3
+    return -1;
+}
+
+void analyzeMenu(AnalysisResult& latest, bool& hasLatest) {
+    string url;
+    cout << "\nPaste a URL to analyze (it will NOT be opened): ";
+    getline(cin, url);
+
+    latest = analyzeUrl(url);
+    hasLatest = true;
+    displayResult(latest);
+
+    if (saveAnalysis(latest))
+        cout << "\nScan saved to " << HISTORY_FILE << '\n';
+    else
+        cout << "\nWarning: could not save the scan history.\n";
+}
+
+void historyMenu() {
+    HistoryEntry history[MAX_HISTORY];
+    int count = loadHistory(history, MAX_HISTORY);
+
+    cout << "\n========== SCAN HISTORY ==========\n";
+    if (count == 0) {
+        cout << "No saved scans found.\n";
+        return;
+    }
+
+    for (int i = 0; i < count; i++) {
+        cout << i + 1 << ". " << history[i].url
+             << " | Score: " << history[i].score
+             << " | " << history[i].category << '\n';
+    }
+    cout << "Total saved scans: " << count << '\n';
+}
+
+void statisticsMenu() {
+    HistoryEntry history[MAX_HISTORY];
+    int count = loadHistory(history, MAX_HISTORY);
+
+    int low = 0, medium = 0, high = 0, critical = 0, invalid = 0;
+    int highest = 0;
+
+    for (int i = 0; i < count; i++) {
+        if (history[i].category == "LOW")
+            low++;
+        else if (history[i].category == "MEDIUM")
+            medium++;
+        else if (history[i].category == "HIGH")
+            high++;
+        else if (history[i].category == "CRITICAL")
+            critical++;
+        else
+            invalid++;
+
+        if (history[i].score > highest)
+            highest = history[i].score;
+    }
+
+    cout << "\n========== SCAN STATISTICS ==========\n";
+    cout << "Total scans       : " << count << '\n';
+    cout << "Low risk          : " << low << '\n';
+    cout << "Medium risk       : " << medium << '\n';
+    cout << "High risk         : " << high << '\n';
+    cout << "Critical risk     : " << critical << '\n';
+    cout << "Invalid URLs      : " << invalid << '\n';
+    cout << "Highest risk score: " << highest << " / 100\n";
+}
+// ----------------------- MENU FUNCTIONS ------------------------
+
+// Reads one menu choice. Anything that is not a single digit gives -1.
+int readMenuChoice() {
+    string line;
+    cout << "Enter your choice: ";
+    if (!getline(cin, line))
+        return 5;                         // input closed: exit the program
+
+    line = trimCopy(line);
+    if (line.size() == 1 && isdigit(static_cast<unsigned char>(line[0])))
+        return line[0] - '0';             // '3' - '0' = 3
+    return -1;
+}
+
+void analyzeMenu(AnalysisResult& latest, bool& hasLatest) {
+    string url;
+    cout << "\nPaste a URL to analyze (it will NOT be opened): ";
+    getline(cin, url);
+
+    latest = analyzeUrl(url);
+    hasLatest = true;
+    displayResult(latest);
+
+    if (saveAnalysis(latest))
+        cout << "\nScan saved to " << HISTORY_FILE << '\n';
+    else
+        cout << "\nWarning: could not save the scan history.\n";
+}
+
+void historyMenu() {
+    HistoryEntry history[MAX_HISTORY];
+    int count = loadHistory(history, MAX_HISTORY);
+
+    cout << "\n========== SCAN HISTORY ==========\n";
+    if (count == 0) {
+        cout << "No saved scans found.\n";
+        return;
+    }
+
+    for (int i = 0; i < count; i++) {
+        cout << i + 1 << ". " << history[i].url
+             << " | Score: " << history[i].score
+             << " | " << history[i].category << '\n';
+    }
+    cout << "Total saved scans: " << count << '\n';
+}
+
+void statisticsMenu() {
+    HistoryEntry history[MAX_HISTORY];
+    int count = loadHistory(history, MAX_HISTORY);
+
+    int low = 0, medium = 0, high = 0, critical = 0, invalid = 0;
+    int highest = 0;
+
+    for (int i = 0; i < count; i++) {
+        if (history[i].category == "LOW")
+            low++;
+        else if (history[i].category == "MEDIUM")
+            medium++;
+        else if (history[i].category == "HIGH")
+            high++;
+        else if (history[i].category == "CRITICAL")
+            critical++;
+        else
+            invalid++;
+
+        if (history[i].score > highest)
+            highest = history[i].score;
+    }
+
+    cout << "\n========== SCAN STATISTICS ==========\n";
+    cout << "Total scans       : " << count << '\n';
+    cout << "Low risk          : " << low << '\n';
+    cout << "Medium risk       : " << medium << '\n';
+    cout << "High risk         : " << high << '\n';
+    cout << "Critical risk     : " << critical << '\n';
+    cout << "Invalid URLs      : " << invalid << '\n';
+    cout << "Highest risk score: " << highest << " / 100\n";
+}
+
+void exportMenu(const AnalysisResult& latest, bool hasLatest) {
+    if (!hasLatest) {
+        cout << "\nAnalyze a URL first; there is no report to export.\n";
+        return;
+    }
+
+    if (exportReport(latest))
+        cout << "\nReport exported successfully: " << REPORT_FILE << '\n';
+    else
+        cout << "\nCould not export the report.\n";
+}
 int main() {
     return 0;
 }
