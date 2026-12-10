@@ -95,43 +95,7 @@ struct HistoryEntry {
     int    score = 0;
     string category;
 };
-// ---------------------- DISPLAY FUNCTIONS ----------------------
 
-// Prints the warnings. POINTER: w starts at the first warning
-// and moves forward with w++.
-void printWarnings(ostream& out, const AnalysisResult& result) {
-    if (result.warningCount == 0) {
-        out << "- No warning rules were triggered.\n";
-        return;
-    }
-
-    const WarningItem* w = result.warnings;
-    for (int i = 0; i < result.warningCount; i++, w++) {
-        out << "- " << w->message << " (";
-        if (w->points >= 0)
-            out << "+";
-        out << w->points << " points)\n";
-    }
-}
-
-void displayResult(const AnalysisResult& result) {
-    cout << "\n========== PHISHNET / URL ANALYSIS ==========\n";
-    cout << "Submitted URL : " << result.submittedUrl << '\n';
-    cout << "Extracted host: " << (result.host.empty() ? "N/A" : result.host) << '\n';
-    if (!result.mainDomain.empty())
-        cout << "Main domain   : " << result.mainDomain << '\n';
-    cout << "URL parsed    : " << (result.validUrl ? "Yes" : "No") << '\n';
-    cout << "Trusted domain: " << (result.trustedDomain ? "Yes" : "No") << '\n';
-    if (!result.imitatedDomain.empty())
-        cout << "Imitates      : " << result.imitatedDomain << '\n';
-    cout << "Risk score    : " << result.riskScore << " / 100\n";
-    cout << "Risk category : " << result.riskCategory << '\n';
-
-    cout << "\nDetected indicators:\n";
-    printWarnings(cout, result);
-
-    cout << "\nReminder: a low score is not proof that a website is safe.\n";
-}
 int main() {
     return 0;
 }
@@ -527,3 +491,120 @@ AnalysisResult analyzeUrl(const string& input) {
     result.riskCategory = categoryForScore(result.riskScore);
     return result;
 }
+
+
+// ---------------------- DISPLAY FUNCTIONS ----------------------
+
+// Prints the warnings. POINTER: w starts at the first warning
+// and moves forward with w++.
+void printWarnings(ostream& out, const AnalysisResult& result) {
+    if (result.warningCount == 0) {
+        out << "- No warning rules were triggered.\n";
+        return;
+    }
+
+    const WarningItem* w = result.warnings;
+    for (int i = 0; i < result.warningCount; i++, w++) {
+        out << "- " << w->message << " (";
+        if (w->points >= 0)
+            out << "+";
+        out << w->points << " points)\n";
+    }
+}
+
+void displayResult(const AnalysisResult& result) {
+    cout << "\n========== PHISHNET / URL ANALYSIS ==========\n";
+    cout << "Submitted URL : " << result.submittedUrl << '\n';
+    cout << "Extracted host: " << (result.host.empty() ? "N/A" : result.host) << '\n';
+    if (!result.mainDomain.empty())
+        cout << "Main domain   : " << result.mainDomain << '\n';
+    cout << "URL parsed    : " << (result.validUrl ? "Yes" : "No") << '\n';
+    cout << "Trusted domain: " << (result.trustedDomain ? "Yes" : "No") << '\n';
+    if (!result.imitatedDomain.empty())
+        cout << "Imitates      : " << result.imitatedDomain << '\n';
+    cout << "Risk score    : " << result.riskScore << " / 100\n";
+    cout << "Risk category : " << result.riskCategory << '\n';
+
+    cout << "\nDetected indicators:\n";
+    printWarnings(cout, result);
+
+    cout << "\nReminder: a low score is not proof that a website is safe.\n";
+}
+
+// ----------------------- FILE HANDLING -------------------------
+
+// Adds one scan to the end of the history file.
+// Each line looks like:  url|host|score|category
+bool saveAnalysis(const AnalysisResult& result) {
+    ofstream out(HISTORY_FILE, ios::app);     // ios::app = add to the end
+    if (!out)
+        return false;
+
+    string safeUrl = result.submittedUrl;
+    for (size_t i = 0; i < safeUrl.size(); i++)
+        if (safeUrl[i] == '|')                // '|' is our separator
+            safeUrl[i] = '/';
+
+    out << safeUrl << '|' << result.host << '|'
+        << result.riskScore << '|' << result.riskCategory << '\n';
+    return true;
+}
+
+// Splits one history line into a HistoryEntry. POINTER: entry points at
+// the array slot that must be filled.
+bool parseHistoryLine(const string& line, HistoryEntry* entry) {
+    size_t bar1 = line.find('|');
+    if (bar1 == string::npos) return false;
+    size_t bar2 = line.find('|', bar1 + 1);
+    if (bar2 == string::npos) return false;
+    size_t bar3 = line.find('|', bar2 + 1);
+    if (bar3 == string::npos) return false;
+
+    entry->url = line.substr(0, bar1);
+    entry->host = line.substr(bar1 + 1, bar2 - bar1 - 1);
+    entry->score = atoi(line.substr(bar2 + 1, bar3 - bar2 - 1).c_str());
+    entry->category = line.substr(bar3 + 1);
+    return true;
+}
+
+// Reads the history file into the array and returns how many were read.
+int loadHistory(HistoryEntry history[], int maxEntries) {
+    ifstream in(HISTORY_FILE);
+    if (!in)
+        return 0;
+
+    int count = 0;
+    string line;
+    while (count < maxEntries && getline(in, line)) {
+        if (parseHistoryLine(line, &history[count]))
+            count++;
+    }
+    return count;
+}
+
+bool exportReport(const AnalysisResult& result) {
+    ofstream out(REPORT_FILE);
+    if (!out)
+        return false;
+
+    out << "========== PHISHNET INVESTIGATION REPORT ==========\n";
+    out << "Submitted URL : " << result.submittedUrl << '\n';
+    out << "Extracted host: " << (result.host.empty() ? "N/A" : result.host) << '\n';
+    out << "Main domain   : " << (result.mainDomain.empty() ? "N/A" : result.mainDomain) << '\n';
+    out << "URL parsed    : " << (result.validUrl ? "Yes" : "No") << '\n';
+    out << "Trusted domain: " << (result.trustedDomain ? "Yes" : "No") << '\n';
+    if (!result.imitatedDomain.empty())
+        out << "Imitates      : " << result.imitatedDomain << '\n';
+    out << "Risk score    : " << result.riskScore << " / 100\n";
+    out << "Risk category : " << result.riskCategory << "\n\n";
+
+    out << "Detected indicators:\n";
+    printWarnings(out, result);
+
+    out << "\nDISCLAIMER: PhishNet is an educational, offline, rule-based "
+        << "screening tool. It does not visit submitted URLs, verify website "
+        << "ownership, or guarantee that a URL is safe or malicious.\n";
+    return true;
+}
+
+
