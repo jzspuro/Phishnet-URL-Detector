@@ -27,11 +27,11 @@ using namespace std;
 // ------------------------- CONSTANTS --------------------------
 
 const int MAX_WARNINGS = 15;    // most warnings one URL can trigger
-const int MAX_HISTORY  = 200;   // most saved scans we load at once
-const int MAX_LEN      = 100;   // longest string Levenshtein accepts
+const int MAX_HISTORY = 200;   // most saved scans we load at once
+const int MAX_LEN = 100;   // longest string Levenshtein accepts
 
 const string HISTORY_FILE = "phishnet_history.txt";
-const string REPORT_FILE  = "phishnet_latest_report.txt";
+const string REPORT_FILE = "phishnet_latest_report.txt";
 
 // ARRAY: well-known sites that attackers like to imitate.
 const string TRUSTED_DOMAINS[] = {
@@ -98,4 +98,143 @@ struct HistoryEntry {
 
 int main() {
     return 0;
+}
+
+
+// ----------------------- UTILITY FUNCTIONS ---------------------
+
+string toLowerCopy(const string& value) {
+    string result = value;
+    for (size_t i = 0; i < result.size(); i++)
+        result[i] = static_cast<char>(tolower(static_cast<unsigned char>(result[i])));
+    return result;
+}
+
+string trimCopy(const string& value) {
+    const string whitespace = " \t\n\r";
+    size_t first = value.find_first_not_of(whitespace);
+    if (first == string::npos)
+        return "";
+    size_t last = value.find_last_not_of(whitespace);
+    return value.substr(first, last - first + 1);
+}
+
+bool endsWith(const string& text, const string& ending) {
+    if (ending.size() > text.size())
+        return false;
+    return text.compare(text.size() - ending.size(), ending.size(), ending) == 0;
+}
+
+// POINTER: walks through the characters of a string one by one.
+int countChar(const string& text, char target) {
+    int count = 0;
+    const char* p = text.c_str();     // p points to the first character
+    while (*p != '\0') {              // '\0' marks the end of the text
+        if (*p == target)
+            count++;
+        p++;                          // move the pointer to the next character
+    }
+    return count;
+}
+
+// Returns true if text contains any word from the array.
+bool containsAny(const string& text, const string words[], int wordCount) {
+    for (int i = 0; i < wordCount; i++)
+        if (text.find(words[i]) != string::npos)
+            return true;
+    return false;
+}
+
+// ------------------------- URL PARSER -------------------------
+
+UrlInfo parseUrl(const string& input) {
+    UrlInfo info;
+    info.originalUrl = trimCopy(input);
+    info.normalizedUrl = info.originalUrl;
+
+    if (info.originalUrl.empty()) {
+        info.error = "The URL is empty.";
+        return info;
+    }
+
+    for (size_t i = 0; i < info.originalUrl.size(); i++) {
+        if (isspace(static_cast<unsigned char>(info.originalUrl[i]))) {
+            info.error = "The URL contains whitespace.";
+            return info;
+        }
+    }
+
+    // If the user forgot the scheme, add https:// so we can parse it.
+    string working = info.originalUrl;
+    size_t schemeEnd = working.find("://");
+    if (schemeEnd == string::npos) {
+        working = "https://" + working;
+        info.normalizedUrl = working;
+        schemeEnd = working.find("://");
+    }
+
+    info.scheme = toLowerCopy(working.substr(0, schemeEnd));
+    if (info.scheme != "http" && info.scheme != "https") {
+        info.error = "Only HTTP and HTTPS URLs are supported.";
+        return info;
+    }
+
+    // The "authority" is everything between :// and the first / ? or #
+    size_t authorityStart = schemeEnd + 3;
+    size_t authorityEnd = working.find_first_of("/?#", authorityStart);
+
+    string authority;
+    if (authorityEnd == string::npos)
+        authority = working.substr(authorityStart);
+    else
+        authority = working.substr(authorityStart, authorityEnd - authorityStart);
+
+    if (authority.empty()) {
+        info.error = "No hostname was found.";
+        return info;
+    }
+
+    // user@host: the real host comes AFTER the last '@'.
+    size_t atPosition = authority.rfind('@');
+    if (atPosition != string::npos) {
+        info.hasAtSign = true;
+        authority = authority.substr(atPosition + 1);
+    }
+
+    // Remove a port number (e.g. :8080) unless it is a [IPv6] address.
+    if (authority[0] == '[') {
+        size_t closing = authority.find(']');
+        if (closing == string::npos) {
+            info.error = "Malformed bracketed IP address.";
+            return info;
+        }
+        info.host = authority.substr(0, closing + 1);
+    }
+    else {
+        size_t colon = authority.rfind(':');
+        if (colon != string::npos)
+            authority = authority.substr(0, colon);
+        info.host = authority;
+    }
+
+    info.host = toLowerCopy(info.host);
+    while (!info.host.empty() && info.host[info.host.size() - 1] == '.')
+        info.host.erase(info.host.size() - 1);
+
+    if (info.host.empty() || info.host.find('.') == string::npos) {
+        info.error = "The hostname is missing or incomplete.";
+        return info;
+    }
+
+    // Path: from the first '/' up to '?' or '#'.
+    if (authorityEnd != string::npos && working[authorityEnd] == '/') {
+        size_t pathEnd = working.find_first_of("?#", authorityEnd);
+        if (pathEnd == string::npos)
+            info.path = working.substr(authorityEnd);
+        else
+            info.path = working.substr(authorityEnd, pathEnd - authorityEnd);
+    }
+
+    info.valid = true;
+    return info;
 }
